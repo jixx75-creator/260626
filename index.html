@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>게임 아케이드</title>
+<style>
+  body {
+    font-family: sans-serif;
+    background: #c0c0c0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 30px;
+  }
+  h1 { margin-bottom: 10px; }
+  button, select {
+    padding: 6px 12px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .hidden { display: none; }
+  #message {
+    margin-top: 10px;
+    font-size: 20px;
+    font-weight: bold;
+    min-height: 24px;
+  }
+  .back-btn {
+    margin-bottom: 15px;
+  }
+
+  /* ---- 메인 메뉴 ---- */
+  #menu-cards {
+    display: flex;
+    gap: 20px;
+    margin-top: 10px;
+  }
+  .menu-card {
+    width: 160px;
+    height: 140px;
+    background: #eee;
+    border: 2px outset #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .menu-card:hover { background: #ddd; }
+  .menu-card .emoji { font-size: 40px; }
+
+  /* ---- 지뢰찾기 ---- */
+  #mines-info {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 10px;
+    font-size: 18px;
+    font-weight: bold;
+  }
+  #mines-board {
+    display: grid;
+    gap: 2px;
+    background: #999;
+    padding: 4px;
+    border: 3px solid #777;
+  }
+  .mine-cell {
+    width: 30px;
+    height: 30px;
+    background: #ddd;
+    border: 2px outset #eee;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 16px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .mine-cell.revealed {
+    background: #bbb;
+    border: 1px solid #999;
+    cursor: default;
+  }
+  .mine-cell.mine.revealed { background: red; }
+  .mine-cell.flag { background: #ddd; }
+  #mines-controls {
+    margin-top: 15px;
+    display: flex;
+    gap: 10px;
+  }
+  .n1 { color: blue; }
+  .n2 { color: green; }
+  .n3 { color: red; }
+  .n4 { color: darkblue; }
+  .n5 { color: darkred; }
+  .n6 { color: teal; }
+  .n7 { color: black; }
+  .n8 { color: gray; }
+
+  /* ---- 틱택토 ---- */
+  #ttt-board {
+    display: grid;
+    grid-template-columns: repeat(3, 80px);
+    grid-template-rows: repeat(3, 80px);
+    gap: 4px;
+    background: #999;
+    padding: 4px;
+    border: 3px solid #777;
+  }
+  .ttt-cell {
+    background: #ddd;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    font-weight: bold;
+    cursor: pointer;
+    user-select: none;
+  }
+  .ttt-cell.x { color: blue; }
+  .ttt-cell.o { color: red; }
+  #ttt-turn {
+    margin-bottom: 10px;
+    font-size: 18px;
+    font-weight: bold;
+  }
+  #ttt-controls { margin-top: 15px; }
+
+  /* ---- 2048 ---- */
+  #g2048-info {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 10px;
+    font-size: 18px;
+    font-weight: bold;
+  }
+  #g2048-board {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, 80px);
+    grid-template-rows: repeat(4, 80px);
+    gap: 8px;
+    background: #aaa;
+    padding: 8px;
+    border: 3px solid #888;
+  }
+  .g2048-cell {
+    background: #ccc;
+    border-radius: 4px;
+  }
+  .g2048-tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    font-size: 28px;
+    font-weight: bold;
+    background: #eee4da;
+    color: #333;
+  }
+  .t2 { background: #eee4da; }
+  .t4 { background: #ede0c8; }
+  .t8 { background: #f2b179; color: #fff; }
+  .t16 { background: #f59563; color: #fff; }
+  .t32 { background: #f67c5f; color: #fff; }
+  .t64 { background: #f65e3b; color: #fff; }
+  .t128 { background: #edcf72; color: #fff; font-size: 24px; }
+  .t256 { background: #edcc61; color: #fff; font-size: 24px; }
+  .t512 { background: #edc850; color: #fff; font-size: 24px; }
+  .t1024 { background: #edc53f; color: #fff; font-size: 20px; }
+  .t2048 { background: #edc22e; color: #fff; font-size: 20px; }
+  #g2048-controls { margin-top: 15px; }
+</style>
+</head>
+<body>
+
+<!-- ===================== 메인 메뉴 ===================== -->
+<div id="view-menu">
+  <h1>🎮 게임 아케이드</h1>
+  <div id="menu-cards">
+    <div class="menu-card" data-game="mines">
+      <div class="emoji">💣</div>
+      <div>지뢰찾기</div>
+    </div>
+    <div class="menu-card" data-game="ttt">
+      <div class="emoji">❌⭕</div>
+      <div>틱택토</div>
+    </div>
+    <div class="menu-card" data-game="g2048">
+      <div class="emoji">🔢</div>
+      <div>2048</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 지뢰찾기 ===================== -->
+<div id="view-mines" class="hidden">
+  <button class="back-btn" data-back>← 메인 메뉴로</button>
+  <h1>💣 지뢰찾기</h1>
+  <div id="mines-info">
+    <div>⏱ <span id="mines-timer">0</span></div>
+    <div>💣 <span id="mines-count">0</span></div>
+  </div>
+  <div id="mines-board"></div>
+  <div id="mines-message" class="msg"></div>
+  <div id="mines-controls">
+    <select id="mines-difficulty">
+      <option value="easy">초급 (9x9, 지뢰 10)</option>
+      <option value="medium">중급 (16x16, 지뢰 40)</option>
+      <option value="hard">고급 (16x30, 지뢰 99)</option>
+    </select>
+    <button id="mines-restart">새 게임</button>
+  </div>
+</div>
+
+<!-- ===================== 틱택토 ===================== -->
+<div id="view-ttt" class="hidden">
+  <button class="back-btn" data-back>← 메인 메뉴로</button>
+  <h1>❌⭕ 틱택토</h1>
+  <div id="ttt-turn"></div>
+  <div id="ttt-board"></div>
+  <div id="ttt-message" class="msg"></div>
+  <div id="ttt-controls">
+    <button id="ttt-restart">다시 시작</button>
+  </div>
+</div>
+
+<!-- ===================== 2048 ===================== -->
+<div id="view-2048" class="hidden">
+  <button class="back-btn" data-back>← 메인 메뉴로</button>
+  <h1>🔢 2048</h1>
+  <div id="g2048-info">
+    <div>점수: <span id="g2048-score">0</span></div>
+  </div>
+  <div id="g2048-board"></div>
+  <div id="g2048-message" class="msg"></div>
+  <div id="g2048-controls">
+    <button id="g2048-restart">다시 시작</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   공통: 뷰 전환
+   ============================================================ */
+function showView(name) {
+  document.querySelectorAll('[id^="view-"]').forEach(el => el.classList.add('hidden'));
+  document.getElementById('view-' + name).classList.remove('hidden');
+}
+
+document.querySelectorAll('.menu-card').forEach(card => {
+  card.addEventListener('click', () => {
+    const game = card.dataset.game;
+    showView(game);
+    if (game === 'mines') startMinesGame();
+    if (game === 'ttt') startTttGame();
+    if (game === 'g2048') start2048Game();
+  });
+});
+
+document.querySelectorAll('[data-back]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    stopMinesTimer();
+    showView('menu');
+  });
+});
+
+/* ============================================================
+   지뢰찾기
+   ============================================================ */
+const MINE_DIFFICULTIES = {
+  easy:   { rows: 9,  cols: 9,  mines: 10 },
+  medium: { rows: 16, cols: 16, mines: 40 },
+  hard:   { rows: 16, cols: 30, mines: 99 },
+};
+
+let mRows, mCols, mMineCount;
+let mGrid = [];
+let mRevealedCount = 0;
+let mFlagCount = 0;
+let mGameOver = false;
+let mFirstClick = true;
+let mTimer = 0;
+let mTimerInterval = null;
+
+const minesBoardEl = document.getElementById('mines-board');
+const minesCountEl = document.getElementById('mines-count');
+const minesTimerEl = document.getElementById('mines-timer');
+const minesMessageEl = document.getElementById('mines-message');
+const minesDifficultySelect = document.getElementById('mines-difficulty');
+const minesRestartBtn = document.getElementById('mines-restart');
+
+function startMinesGame() {
+  const diff = MINE_DIFFICULTIES[minesDifficultySelect.value];
+  mRows = diff.rows;
+  mCols = diff.cols;
+  mMineCount = diff.mines;
+  mRevealedCount = 0;
+  mFlagCount = 0;
+  mGameOver = false;
+  mFirstClick = true;
+  stopMinesTimer();
+  mTimer = 0;
+  minesTimerEl.textContent = '0';
+  minesCountEl.textContent = mMineCount;
+  minesMessageEl.textContent = '';
+
+  mGrid = [];
+  for (let r = 0; r < mRows; r++) {
+    const row = [];
+    for (let c = 0; c < mCols; c++) {
+      row.push({ mine: false, revealed: false, flagged: false, adjacent: 0 });
+    }
+    mGrid.push(row);
+  }
+
+  renderMinesBoard();
+}
+
+function stopMinesTimer() {
+  clearInterval(mTimerInterval);
+  mTimerInterval = null;
+}
+
+function placeMines(excludeR, excludeC) {
+  let placed = 0;
+  while (placed < mMineCount) {
+    const r = Math.floor(Math.random() * mRows);
+    const c = Math.floor(Math.random() * mCols);
+    if (mGrid[r][c].mine) continue;
+    if (Math.abs(r - excludeR) <= 1 && Math.abs(c - excludeC) <= 1) continue;
+    mGrid[r][c].mine = true;
+    placed++;
+  }
+  for (let r = 0; r < mRows; r++) {
+    for (let c = 0; c < mCols; c++) {
+      mGrid[r][c].adjacent = countAdjacentMines(r, c);
+    }
+  }
+}
+
+function countAdjacentMines(r, c) {
+  let count = 0;
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < mRows && nc >= 0 && nc < mCols && mGrid[nr][nc].mine) {
+        count++;
+      }
+    }
+  }
+  return count;
+}
+
+function renderMinesBoard() {
+  minesBoardEl.innerHTML = '';
+  minesBoardEl.style.gridTemplateColumns = `repeat(${mCols}, 30px)`;
+  for (let r = 0; r < mRows; r++) {
+    for (let c = 0; c < mCols; c++) {
+      const cellEl = document.createElement('div');
+      cellEl.className = 'mine-cell';
+      cellEl.dataset.r = r;
+      cellEl.dataset.c = c;
+      cellEl.addEventListener('click', onMineCellClick);
+      cellEl.addEventListener('contextmenu', onMineCellRightClick);
+      minesBoardEl.appendChild(cellEl);
+    }
+  }
+}
+
+function onMineCellClick(e) {
+  if (mGameOver) return;
+  const r = parseInt(e.target.dataset.r);
+  const c = parseInt(e.target.dataset.c);
+  const cell = mGrid[r][c];
+  if (cell.flagged || cell.revealed) return;
+
+  if (mFirstClick) {
+    placeMines(r, c);
+    mFirstClick = false;
+    startMinesTimer();
+  }
+
+  if (cell.mine) {
+    revealAllMines();
+    endMinesGame(false);
+    return;
+  }
+
+  revealMineCell(r, c);
+  updateMinesBoardDisplay();
+
+  if (mRevealedCount === mRows * mCols - mMineCount) {
+    endMinesGame(true);
+  }
+}
+
+function onMineCellRightClick(e) {
+  e.preventDefault();
+  if (mGameOver) return;
+  const r = parseInt(e.target.dataset.r);
+  const c = parseInt(e.target.dataset.c);
+  const cell = mGrid[r][c];
+  if (cell.revealed) return;
+
+  cell.flagged = !cell.flagged;
+  mFlagCount += cell.flagged ? 1 : -1;
+  minesCountEl.textContent = mMineCount - mFlagCount;
+  updateMinesBoardDisplay();
+}
+
+function revealMineCell(r, c) {
+  if (r < 0 || r >= mRows || c < 0 || c >= mCols) return;
+  const cell = mGrid[r][c];
+  if (cell.revealed || cell.flagged) return;
+  cell.revealed = true;
+  mRevealedCount++;
+
+  if (cell.adjacent === 0 && !cell.mine) {
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        revealMineCell(r + dr, c + dc);
+      }
+    }
+  }
+}
+
+function revealAllMines() {
+  for (let r = 0; r < mRows; r++) {
+    for (let c = 0; c < mCols; c++) {
+      if (mGrid[r][c].mine) mGrid[r][c].revealed = true;
+    }
+  }
+  updateMinesBoardDisplay();
+}
+
+function updateMinesBoardDisplay() {
+  const cellEls = minesBoardEl.children;
+  for (let r = 0; r < mRows; r++) {
+    for (let c = 0; c < mCols; c++) {
+      const idx = r * mCols + c;
+      const cellEl = cellEls[idx];
+      const cell = mGrid[r][c];
+
+      cellEl.className = 'mine-cell';
+      cellEl.textContent = '';
+
+      if (cell.revealed) {
+        cellEl.classList.add('revealed');
+        if (cell.mine) {
+          cellEl.classList.add('mine');
+          cellEl.textContent = '💣';
+        } else if (cell.adjacent > 0) {
+          cellEl.textContent = cell.adjacent;
+          cellEl.classList.add('n' + cell.adjacent);
+        }
+      } else if (cell.flagged) {
+        cellEl.classList.add('flag');
+        cellEl.textContent = '🚩';
+      }
+    }
+  }
+}
+
+function startMinesTimer() {
+  mTimerInterval = setInterval(() => {
+    mTimer++;
+    minesTimerEl.textContent = mTimer;
+  }, 1000);
+}
+
+function endMinesGame(won) {
+  mGameOver = true;
+  stopMinesTimer();
+  minesMessageEl.textContent = won ? '🎉 승리했습니다!' : '💥 게임 오버!';
+  minesMessageEl.style.color = won ? 'green' : 'red';
+}
+
+minesRestartBtn.addEventListener('click', startMinesGame);
+minesDifficultySelect.addEventListener('change', startMinesGame);
+
+/* ============================================================
+   틱택토
+   ============================================================ */
+let tBoard = [];
+let tCurrentPlayer = 'X';
+let tGameOver = false;
+
+const tttBoardEl = document.getElementById('ttt-board');
+const tttTurnEl = document.getElementById('ttt-turn');
+const tttMessageEl = document.getElementById('ttt-message');
+const tttRestartBtn = document.getElementById('ttt-restart');
+
+const TTT_LINES = [
+  [0,1,2], [3,4,5], [6,7,8],
+  [0,3,6], [1,4,7], [2,5,8],
+  [0,4,8], [2,4,6],
+];
+
+function startTttGame() {
+  tBoard = Array(9).fill(null);
+  tCurrentPlayer = 'X';
+  tGameOver = false;
+  tttMessageEl.textContent = '';
+  tttTurnEl.textContent = `현재 차례: ${tCurrentPlayer}`;
+  renderTttBoard();
+}
+
+function renderTttBoard() {
+  tttBoardEl.innerHTML = '';
+  for (let i = 0; i < 9; i++) {
+    const cellEl = document.createElement('div');
+    cellEl.className = 'ttt-cell';
+    cellEl.dataset.i = i;
+    cellEl.addEventListener('click', onTttCellClick);
+    tttBoardEl.appendChild(cellEl);
+  }
+  updateTttBoardDisplay();
+}
+
+function onTttCellClick(e) {
+  if (tGameOver) return;
+  const i = parseInt(e.target.dataset.i);
+  if (tBoard[i]) return;
+
+  tBoard[i] = tCurrentPlayer;
+  updateTttBoardDisplay();
+
+  const winner = checkTttWinner();
+  if (winner) {
+    tGameOver = true;
+    tttMessageEl.textContent = `🎉 ${winner} 승리!`;
+    tttMessageEl.style.color = 'green';
+    return;
+  }
+
+  if (tBoard.every(v => v !== null)) {
+    tGameOver = true;
+    tttMessageEl.textContent = '🤝 무승부!';
+    tttMessageEl.style.color = 'gray';
+    return;
+  }
+
+  tCurrentPlayer = tCurrentPlayer === 'X' ? 'O' : 'X';
+  tttTurnEl.textContent = `현재 차례: ${tCurrentPlayer}`;
+}
+
+function checkTttWinner() {
+  for (const [a, b, c] of TTT_LINES) {
+    if (tBoard[a] && tBoard[a] === tBoard[b] && tBoard[a] === tBoard[c]) {
+      return tBoard[a];
+    }
+  }
+  return null;
+}
+
+function updateTttBoardDisplay() {
+  const cellEls = tttBoardEl.children;
+  for (let i = 0; i < 9; i++) {
+    const cellEl = cellEls[i];
+    const v = tBoard[i];
+    cellEl.className = 'ttt-cell';
+    cellEl.textContent = v || '';
+    if (v === 'X') cellEl.classList.add('x');
+    if (v === 'O') cellEl.classList.add('o');
+  }
+}
+
+tttRestartBtn.addEventListener('click', startTttGame);
+
+/* ============================================================
+   2048
+   ============================================================ */
+let gGrid = [];
+let gScore = 0;
+let gGameOver = false;
+
+const g2048BoardEl = document.getElementById('g2048-board');
+const g2048ScoreEl = document.getElementById('g2048-score');
+const g2048MessageEl = document.getElementById('g2048-message');
+const g2048RestartBtn = document.getElementById('g2048-restart');
+
+function start2048Game() {
+  gGrid = Array.from({ length: 4 }, () => Array(4).fill(0));
+  gScore = 0;
+  gGameOver = false;
+  g2048ScoreEl.textContent = '0';
+  g2048MessageEl.textContent = '';
+  add2048RandomTile();
+  add2048RandomTile();
+  render2048Board();
+}
+
+function add2048RandomTile() {
+  const empty = [];
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      if (gGrid[r][c] === 0) empty.push([r, c]);
+    }
+  }
+  if (empty.length === 0) return;
+  const [r, c] = empty[Math.floor(Math.random() * empty.length)];
+  gGrid[r][c] = Math.random() < 0.9 ? 2 : 4;
+}
+
+function render2048Board() {
+  g2048BoardEl.innerHTML = '';
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      const v = gGrid[r][c];
+      const el = document.createElement('div');
+      if (v === 0) {
+        el.className = 'g2048-cell';
+      } else {
+        el.className = 'g2048-tile t' + v;
+        el.textContent = v;
+      }
+      g2048BoardEl.appendChild(el);
+    }
+  }
+  g2048ScoreEl.textContent = gScore;
+}
+
+function compressAndMergeLine(line) {
+  const filtered = line.filter(v => v !== 0);
+  const result = [];
+  let moved = false;
+  if (filtered.length !== line.filter(v => v !== 0).length) moved = true;
+
+  let i = 0;
+  while (i < filtered.length) {
+    if (i + 1 < filtered.length && filtered[i] === filtered[i + 1]) {
+      const merged = filtered[i] * 2;
+      result.push(merged);
+      gScore += merged;
+      i += 2;
+    } else {
+      result.push(filtered[i]);
+      i += 1;
+    }
+  }
+  while (result.length < line.length) result.push(0);
+
+  for (let k = 0; k < line.length; k++) {
+    if (line[k] !== result[k]) moved = true;
+  }
+
+  return { line: result, moved };
+}
+
+function move2048(direction) {
+  if (gGameOver) return;
+  let anyMoved = false;
+
+  for (let i = 0; i < 4; i++) {
+    let line;
+    if (direction === 'left') {
+      line = gGrid[i];
+    } else if (direction === 'right') {
+      line = gGrid[i].slice().reverse();
+    } else if (direction === 'up') {
+      line = [gGrid[0][i], gGrid[1][i], gGrid[2][i], gGrid[3][i]];
+    } else if (direction === 'down') {
+      line = [gGrid[3][i], gGrid[2][i], gGrid[1][i], gGrid[0][i]];
+    }
+
+    const { line: newLine, moved } = compressAndMergeLine(line);
+    if (moved) anyMoved = true;
+
+    if (direction === 'left') {
+      gGrid[i] = newLine;
+    } else if (direction === 'right') {
+      gGrid[i] = newLine.slice().reverse();
+    } else if (direction === 'up') {
+      for (let r = 0; r < 4; r++) gGrid[r][i] = newLine[r];
+    } else if (direction === 'down') {
+      for (let r = 0; r < 4; r++) gGrid[3 - r][i] = newLine[r];
+    }
+  }
+
+  if (anyMoved) {
+    add2048RandomTile();
+    render2048Board();
+    if (is2048GameOver()) {
+      gGameOver = true;
+      g2048MessageEl.textContent = '💥 게임 오버!';
+      g2048MessageEl.style.color = 'red';
+    }
+  }
+}
+
+function is2048GameOver() {
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      if (gGrid[r][c] === 0) return false;
+      if (c < 3 && gGrid[r][c] === gGrid[r][c + 1]) return false;
+      if (r < 3 && gGrid[r][c] === gGrid[r + 1][c]) return false;
+    }
+  }
+  return true;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (document.getElementById('view-2048').classList.contains('hidden')) return;
+  const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+  if (map[e.key]) {
+    e.preventDefault();
+    move2048(map[e.key]);
+  }
+});
+
+g2048RestartBtn.addEventListener('click', start2048Game);
+</script>
+</body>
+</html>
